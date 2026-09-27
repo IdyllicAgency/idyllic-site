@@ -8,7 +8,7 @@
   const DEMO_MODE = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || location.hostname.endsWith('github.io');
 
   const SERVICES = [
-    'PR', 'Influencer strategy', 'Social & digital', 'Business growth',
+    'PR', 'Influencer strategy', 'Social & digital', 'Web services', 'Business growth',
     'Secret shopper', 'Menu development', 'Events', 'Newsletters',
     'Cocktail classes', 'Not sure yet',
   ];

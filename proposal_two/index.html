@@ -9,116 +9,118 @@
   <link rel="icon" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=Montserrat:wght@600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-theme="dark">
+<body>
+
+  <!-- Fixed gradient backdrop: shows through the hero and the contact section. -->
+  <div class="backdrop grain" aria-hidden="true">
+    <div class="blobs"><i></i><i></i><i></i></div>
+  </div>
 
   <header class="nav">
-    <a href="#p1" class="nav-mark" aria-label="Idyllic Agency home">Idyllic</a>
-    <a href="#p7" class="nav-cta">Let’s talk</a>
+    <a href="#top" class="nav-mark" aria-label="Idyllic Agency home">Idyllic Agency</a>
+    <a href="#contact" class="pill">Start a project</a>
   </header>
 
-  <nav class="dots" aria-label="Sections"></nav>
-  <div class="counter" aria-hidden="true"><span data-current>01</span> / <span data-total>07</span></div>
+  <main id="top">
 
-  <main>
-
-    <section class="page hero" id="p1" data-theme="dark" data-label="Home">
-      <svg class="contours" data-contours viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <div class="page-inner">
-        <p class="kicker rise">Idyllic Agency</p>
-        <h1 class="display rise" style="--d:.15s">Designed with you.<br><em>For you.</em></h1>
+    <section class="hero">
+      <svg class="contours" data-contours aria-hidden="true"></svg>
+      <div class="hero-inner">
+        <h1 class="hero-title reveal">Designed with you. <em>For you.</em></h1>
+        <div class="hero-foot reveal" style="--d:.2s">
+          <p>Marketing, PR &amp; growth for hospitality.</p>
+          <a href="#contact" class="pill pill-solid">Let’s talk →</a>
+        </div>
       </div>
+    </section>
+
+    <div class="sheet">
+
       <div class="marquee" aria-hidden="true">
         <div class="marquee-track">
-          <span>PR</span><i>✦</i><span>Influencers</span><i>✦</i><span>Social</span><i>✦</i><span>Menus</span><i>✦</i><span>Events</span><i>✦</i><span>Growth</span><i>✦</i><span>Cocktails</span><i>✦</i>
+          <span>PR</span><span>Influencers</span><span>Social</span><span>Web</span><span>Menus</span><span>Events</span><span>Growth</span><span>Cocktails</span>
         </div>
       </div>
-    </section>
 
-    <section class="page split" id="p2" data-theme="light" data-label="About">
-      <div class="page-inner">
-        <h2 class="display rise">No cookie-cutter <em>packages.</em></h2>
-        <p class="sub rise" style="--d:.15s">Built around your business, your goals, your vision.</p>
-      </div>
-      <figure class="ph rise" style="--d:.3s">
-        <span>Photo</span>
-        Owner and team laughing behind the bar before service
-      </figure>
-    </section>
+      <section class="statement">
+        <p data-words>No cookie-cutter packages. We build around your business, your goals, your vision.</p>
+      </section>
 
-    <section class="page services" id="p3" data-theme="dark" data-label="Get seen">
-      <div class="page-inner">
-        <h2 class="display rise">Get <em>seen.</em></h2>
-        <ol class="svc">
-          <li class="rise" style="--d:.1s"><b>PR</b><span>Press, storytelling, reputation</span></li>
-          <li class="rise" style="--d:.18s"><b>Influencers</b><span>The right creators, long-term</span></li>
-          <li class="rise" style="--d:.26s"><b>Social &amp; Digital</b><span>Content, reels, photo, web</span></li>
-          <li class="rise" style="--d:.34s"><b>Newsletters</b><span>Placement across Vegas’ best reads</span></li>
-        </ol>
-      </div>
-    </section>
+      <section class="stack" id="services">
+        <article class="card card-teal">
+          <div class="card-text">
+            <p class="card-num">01</p>
+            <h2>Get <em>seen.</em></h2>
+            <ul class="more-list">
+              <li><button type="button">PR</button><div class="more"><p>Media relations · Storytelling · Community outreach · Brand reputation</p></div></li>
+              <li><button type="button">Influencer strategy</button><div class="more"><p>The right creators · Campaigns · Long-term partnerships</p></div></li>
+              <li><button type="button">Social &amp; digital</button><div class="more"><p>Strategy · Content · Photo &amp; video · Reels · Design</p></div></li>
+              <li><button type="button">Web services</button><div class="more"><p>Design &amp; development · Content, graphics &amp; copy · Kept fresh, fast &amp; built to convert</p></div></li>
+              <li><button type="button">Newsletter placement</button><div class="more"><p>Placement across Vegas’ best-read newsletters, or your own weekly send.</p></div></li>
+            </ul>
+          </div>
+          <figure class="ph"><span>Photo</span>Creator filming a dish on their phone, table-side</figure>
+        </article>
+        <article class="card card-gold">
+          <div class="card-text">
+            <p class="card-num">02</p>
+            <h2>Run <em>better.</em></h2>
+            <ul class="more-list">
+              <li><button type="button">Business growth &amp; operations</button><div class="more"><p>Operations · Sales strategy · Cost of goods · Budgets · P&amp;L review</p></div></li>
+              <li><button type="button">Secret shopper</button><div class="more"><p>We experience your business the way your guests do, then hand you a full report.</p></div></li>
+              <li><button type="button">Menu development</button><div class="more"><p>R&amp;D · Testing · Pricing · Seasonal concepts</p></div></li>
+            </ul>
+          </div>
+          <figure class="ph"><span>Photo</span>Chef plating a new menu item, hands only, overhead</figure>
+        </article>
+        <article class="card card-sage">
+          <div class="card-text">
+            <p class="card-num">03</p>
+            <h2>Fill the <em>room.</em></h2>
+            <ul class="more-list">
+              <li><button type="button">Events &amp; experiences</button><div class="more"><p>Strategy &amp; production · DJ / emcee · Coffee raves, themed nights &amp; more</p></div></li>
+              <li><button type="button">DJ &amp; emcee</button><div class="more"><p>DJs and hosts for launches, parties and themed nights</p></div></li>
+              <li><button type="button">Private cocktail classes</button><div class="more"><p>Led by a pro from Michelin-recognized and James Beard-nominated bars.</p></div></li>
+            </ul>
+          </div>
+          <figure class="ph"><span>Photo</span>Bartender teaching a small group, cocktails in hand</figure>
+        </article>
+      </section>
 
-    <section class="page services" id="p4" data-theme="gold" data-label="Run better">
-      <div class="page-inner">
-        <h2 class="display rise">Run <em>better.</em></h2>
-        <ol class="svc">
-          <li class="rise" style="--d:.1s"><b>Business Growth</b><span>Operations, sales, P&amp;L</span></li>
-          <li class="rise" style="--d:.18s"><b>Secret Shopper</b><span>Your business, through a guest’s eyes</span></li>
-          <li class="rise" style="--d:.26s"><b>Menu Development</b><span>R&amp;D, pricing, seasonal concepts</span></li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="page services with-photo" id="p5" data-theme="dark" data-label="Fill the room">
-      <div class="page-inner">
-        <h2 class="display rise">Fill the <em>room.</em></h2>
-        <ol class="svc">
-          <li class="rise" style="--d:.1s"><b>Events</b><span>Coffee raves, themed nights, DJ &amp; emcee</span></li>
-          <li class="rise" style="--d:.18s"><b>Cocktail Classes</b><span>Led by Michelin-recognized bar talent</span></li>
-        </ol>
-      </div>
-      <figure class="ph rise" style="--d:.3s">
-        <span>Photo</span>
-        Crowded event from above: dance floor, warm lights, motion blur
-      </figure>
-    </section>
-
-    <section class="page clients" id="p6" data-theme="light" data-label="Clients">
-      <div class="page-inner">
-        <p class="kicker rise">Clients</p>
-        <ul class="logo-grid">
-          <li class="rise" style="--d:.05s">Client logo</li>
-          <li class="rise" style="--d:.1s">Client logo</li>
-          <li class="rise" style="--d:.15s">Client logo</li>
-          <li class="rise" style="--d:.2s">Client logo</li>
-          <li class="rise" style="--d:.25s">Client logo</li>
-          <li class="rise" style="--d:.3s">Client logo</li>
-        </ul>
-        <blockquote class="quote rise" style="--d:.35s">“Placeholder testimonial from a happy client.”<cite>Name, Business</cite></blockquote>
-      </div>
-      <div class="marquee marquee-partners" aria-label="Newsletter and media placement partners">
-        <div class="marquee-track">
-          <span>HappyHourVegas.com</span><i>✦</i><span>Feats of Friends</span><i>✦</i><span>NeonFest</span><i>✦</i><span>Foodie Friday on NBC</span><i>✦</i><span>NTDLV.com</span><i>✦</i>
+      <section class="clients" id="clients">
+        <p class="label reveal">Clients</p>
+        <div class="logo-marquee" aria-label="Client logos (placeholder)">
+          <div class="logo-track">
+            <span>Client logo</span><span>Client logo</span><span>Client logo</span><span>Client logo</span><span>Client logo</span><span>Client logo</span>
+          </div>
         </div>
-      </div>
-    </section>
+        <blockquote class="quote reveal">“Placeholder testimonial from a happy client.”<cite>Name, Business</cite></blockquote>
+        <p class="partners reveal"><span class="label">Placement across</span> HappyHourVegas.com · Feats of Friends · NeonFest · Foodie Friday on NBC · NTDLV.com</p>
+      </section>
 
-    <section class="page contact" id="p7" data-theme="dark" data-label="Contact">
-      <div class="page-inner">
-        <h2 class="display rise">Let’s <em>talk.</em></h2>
-        <div class="form-wrap rise" style="--d:.15s" data-inquiry></div>
+    </div>
+
+    <section class="contact" id="contact">
+      <div class="contact-inner">
+        <h2 class="reveal">Let’s work <em>together.</em></h2>
+        <div class="form-wrap reveal" style="--d:.15s" data-inquiry></div>
       </div>
-      <footer class="footer">
-        <a href="mailto:hello@idyllicagency.net">hello@idyllicagency.net</a>
-        <a href="https://instagram.com/idyllicagency" target="_blank" rel="noopener">@idyllicagency</a>
-        <a href="tel:+17025803874">702.580.3874</a>
-        <span>© <span data-year></span> Idyllic Agency LLC</span>
-      </footer>
     </section>
 
   </main>
+
+  <footer class="footer">
+    <img src="assets/logo.png" alt="Idyllic Agency LLC" class="footer-logo">
+    <nav class="footer-links">
+      <a href="mailto:hello@idyllicagency.net">hello@idyllicagency.net</a>
+      <a href="https://instagram.com/idyllicagency" target="_blank" rel="noopener">@idyllicagency</a>
+      <a href="tel:+17025803874">702.580.3874</a>
+    </nav>
+    <p class="fine">© <span data-year></span> Idyllic Agency LLC</p>
+  </footer>
 
   <script src="main.js"></script>
   <script src="form.js"></script>
