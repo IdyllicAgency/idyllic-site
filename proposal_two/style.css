@@ -65,20 +65,22 @@ h1, h2 { font-weight: 500; }
 /* ---------- nav ---------- */
 .nav {
   position: fixed; inset: 0 0 auto 0; z-index: 20;
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 22px calc(var(--gutter) + 12px);
   transition: background .4s, padding .4s;
 }
 .nav.scrolled { background: rgba(250, 246, 238, .82); backdrop-filter: blur(12px); padding-block: 12px; }
-.nav-mark { font: 600 12px var(--brand); letter-spacing: .38em; text-transform: uppercase; text-decoration: none; }
+.nav-mark { font: 600 12px var(--brand); letter-spacing: .38em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
+@media (max-width: 360px) { .nav-mark { letter-spacing: .24em; } }
 .pill {
-  display: inline-block; padding: 11px 20px; border-radius: 999px;
+  display: inline-block; flex: none; padding: 11px 20px; border-radius: 999px; white-space: nowrap;
   border: 1px solid var(--teal); font: 500 14px var(--sans); text-decoration: none;
   transition: background .25s, color .25s, transform .2s var(--ease);
 }
 .pill:hover { background: var(--teal); color: var(--paper); }
-.pill-solid { background: var(--teal); color: var(--paper); padding: 16px 28px; font-size: 16px; }
-.pill-solid:hover { background: var(--white); color: var(--teal); border-color: var(--white); transform: translateY(-2px); }
+/* Same size as .pill, filled. */
+.pill-dark { background: var(--teal); color: var(--paper); }
+.pill-dark:hover { background: var(--white); color: var(--teal); border-color: var(--white); }
 
 /* ---------- hero ---------- */
 .hero {
@@ -123,17 +125,29 @@ h1, h2 { font-weight: 500; }
 .statement span.lit { color: var(--teal); }
 
 /* ---------- services: stacking cards ---------- */
-.stack { padding: 0 12px clamp(80px, 10vw, 140px); }
+/* Each card pins a little lower than the last so the stack's edges stay visible (--edge),
+   and holds for a stretch of scrolling (--hold) before the next card rises over it. The hold is
+   a flex gap, not a margin: margins count against how long a sticky card stays pinned.
+   main.js lowers `top` for any card too tall to fit, so it scrolls fully into view first. */
+.stack {
+  --hold: 38svh;
+  display: flex; flex-direction: column; gap: var(--hold);
+  padding: 0 12px clamp(80px, 10vw, 140px);
+}
+.stack::after { content: ''; } /* one more gap, so the last card gets its hold too */
 .card {
-  position: sticky; top: 84px;
+  --stick: calc(var(--nav-h, 64px) + 20px); --edge: 14px;
+  position: sticky; top: calc(var(--stick) + var(--i, 0) * var(--edge));
   display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(24px, 4vw, 64px); align-items: stretch;
-  min-height: min(76svh, 700px); margin-bottom: 28px;
+  min-height: min(76svh, 700px);
   padding: clamp(28px, 4.5vw, 64px); border-radius: var(--radius);
   transform-origin: 50% 0;
   transform: scale(calc(1 - var(--cover, 0) * .06));
   filter: brightness(calc(1 - var(--cover, 0) * .12));
   will-change: transform;
 }
+.card:nth-child(2) { --i: 1; }
+.card:nth-child(3) { --i: 2; }
 .card-teal { background: var(--teal); color: var(--paper); --accent: var(--gold); }
 .card-gold { background: var(--gold); color: var(--teal); --accent: var(--white); }
 .card-sage { background: var(--sage); color: var(--teal); --accent: #fdf8ec; }
@@ -262,8 +276,8 @@ button[aria-expanded="true"] + .more > p { padding-bottom: 16px; }
 .iq-done .iq-label { font-size: clamp(36px, 4vw, 56px); }
 
 /* ---------- footer ---------- */
-.footer { padding: 72px var(--gutter) 40px; text-align: center; background: var(--paper); border-radius: var(--radius) var(--radius) 0 0; }
-.footer-logo { width: 140px; height: auto; }
+.footer { padding: 28px var(--gutter) calc(20px + env(safe-area-inset-bottom)); text-align: center; background: var(--paper); border-radius: var(--radius) var(--radius) 0 0; }
+.footer-logo { display: block; width: 140px; height: auto; margin: 0 auto; }
 .footer-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 32px; margin: 28px 0; }
 .footer-links a { text-decoration: none; font-size: 15px; }
 .footer-links a:hover { text-decoration: underline; }
@@ -271,9 +285,11 @@ button[aria-expanded="true"] + .more > p { padding-bottom: 16px; }
 
 /* ---------- small screens ---------- */
 @media (max-width: 800px) {
-  .card { grid-template-columns: 1fr; top: 70px; min-height: 78svh; }
+  .card { --stick: calc(var(--nav-h, 64px) + 10px); --edge: 10px; grid-template-columns: 1fr; min-height: 78svh; }
   .card h2 { margin-top: 24px; }
-  .ph { min-height: 0; height: 20svh; }
+  .ph { min-height: 0; height: 20svh; transition: height .4s var(--ease), padding .4s var(--ease), opacity .25s; }
+  /* On phones the photo steps aside while a bullet is open, so the card doesn't grow. */
+  .card.has-open .ph { height: 0; padding-block: 0; opacity: 0; }
   .contact-inner { grid-template-columns: 1fr; }
   .iq-enter { display: none; }
 }

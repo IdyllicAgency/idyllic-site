@@ -77,6 +77,9 @@ const io = new IntersectionObserver(
   { threshold: 0.15, rootMargin: '0px 0px -8% 0px' }
 );
 document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+// The hero is on screen at load, so play its entrance right away rather than waiting on the
+// observer (the tagline sits in the bottom margin the observer ignores on phones).
+setTimeout(() => document.querySelectorAll('.hero .reveal').forEach((el) => el.classList.add('in')), 60);
 
 // Statement: split into words that light up one by one as you scroll past.
 const statement = document.querySelector('[data-words]');
@@ -122,9 +125,33 @@ document.querySelectorAll('.more-list').forEach((list) => {
       const open = btn.getAttribute('aria-expanded') === 'true';
       list.querySelectorAll('button').forEach((b) => b.setAttribute('aria-expanded', 'false'));
       btn.setAttribute('aria-expanded', String(!open));
+      list.closest('.card').classList.toggle('has-open', !open);
     });
   });
 });
+
+// A pinned card taller than the screen would hide its bottom. For those, pin lower (a negative
+// top), so the card scrolls up until its bottom is on screen and only then holds. Measured live,
+// so it adapts to phone size, rotation and bullets opening; cards that fit keep the CSS value.
+function fitCards() {
+  const room = innerHeight - 12;
+  cards.forEach((card) => {
+    card.style.top = '';
+    const top = parseFloat(getComputedStyle(card).top);
+    const h = card.offsetHeight; // layout height, ignores the scale-down transform
+    if (top + h > room) card.style.top = `${Math.round(room - h)}px`;
+  });
+}
+const cardSizes = new ResizeObserver(fitCards);
+cards.forEach((card) => cardSizes.observe(card));
+addEventListener('resize', fitCards);
+
+// Cards pin just below the fixed nav (CSS reads --nav-h), whatever height the nav ends up.
+const navBar = document.querySelector('.nav');
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--nav-h', `${navBar.offsetHeight}px`);
+  fitCards();
+}).observe(navBar, { box: 'border-box' }); // padding shrinks when scrolled, so watch the full box
 
 // Duplicate marquee content so the loop is seamless.
 document.querySelectorAll('.marquee-track, .logo-track').forEach((t) => {
