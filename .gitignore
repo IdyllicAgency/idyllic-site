@@ -1,0 +1,4 @@
+*.pdf
+.claude/
+.DS_Store
+README.md
