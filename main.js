@@ -1,8 +1,47 @@
-// Contour lines echoing the logo (same shape as the After Hours proposal, hand-drawn wobble included):
-// they drop down the left edge, turn, and ripple across the full width behind the headline,
-// trending down on the right. Drawn in real pixels so the draw-in animation always reaches
-// the end; redrawn whenever the hero changes size.
+// Contour lines echoing the logo: a bundle of parallel lines that drops in from the top left
+// and sweeps off the right edge.
+//   Wide screens:   short drop, early bend, a long gentle run across the upper middle, then a
+//                   slope down through the end of the headline and out at the "For you." line.
+//   Narrow screens: a step: drop, short shelf, second drop, then out the right edge above the
+//                   headline (never through it).
+// Each shape is a centre line of points: x as a fraction of the width, y as a fraction of the
+// distance down to the headline (t: past the headline top, as a fraction of its height). It's
+// smoothed into a curve, and the lines are offset evenly either side of it so they never cross.
+// Drawn in real pixels so the draw-in animation always reaches the end; redrawn on resize.
 const heroTitle = document.querySelector('.hero-title');
+
+const CONTOUR_SHAPES = {
+  wide: [
+    [0.088, -0.06], [0.1, 0.12], [0.135, 0.28], [0.18, 0.39], [0.28, 0.46], [0.4, 0.51],
+    [0.51, 0.56], [0.575, 0.66], [0.65, 0.84], { x: 0.7, t: 0.1 }, { x: 0.76, t: 0.42 },
+    { x: 0.83, t: 0.72 }, { x: 0.92, t: 0.86 }, { x: 1.04, t: 0.92 },
+  ],
+  narrow: [
+    [0.21, -0.02], [0.212, 0.07], [0.225, 0.16], [0.25, 0.28], [0.28, 0.36], [0.34, 0.43],
+    [0.4, 0.46], [0.5, 0.48], [0.6, 0.495], [0.67, 0.52], [0.7, 0.57], [0.707, 0.63],
+    [0.707, 0.7], [0.74, 0.75], [0.84, 0.81], [1.0, 0.86], [1.12, 0.9],
+  ],
+};
+
+// Centripetal Catmull–Rom through the points, sampled densely (no overshoot or loops on uneven spacing).
+function smooth(pts, per = 28) {
+  const P = [pts[0], ...pts, pts[pts.length - 1]];
+  const out = [];
+  const lerp = (a, b, ta, tb, t) => (ta === tb ? a : [(a[0] * (tb - t) + b[0] * (t - ta)) / (tb - ta), (a[1] * (tb - t) + b[1] * (t - ta)) / (tb - ta)]);
+  for (let s = 1; s < P.length - 2; s++) {
+    const [p0, p1, p2, p3] = [P[s - 1], P[s], P[s + 1], P[s + 2]];
+    const knot = (a, b) => Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]) ** 0.5, 1e-4);
+    const t0 = 0, t1 = t0 + knot(p0, p1), t2 = t1 + knot(p1, p2), t3 = t2 + knot(p2, p3);
+    for (let k = 0; k < per; k++) {
+      const t = t1 + ((t2 - t1) * k) / per;
+      const a1 = lerp(p0, p1, t0, t1, t), a2 = lerp(p1, p2, t1, t2, t), a3 = lerp(p2, p3, t2, t3, t);
+      const b1 = lerp(a1, a2, t0, t2, t), b2 = lerp(a2, a3, t1, t3, t);
+      out.push(lerp(b1, b2, t1, t2, t));
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
 
 function drawContours(svg, { n = 8 } = {}) {
   const NS = 'http://www.w3.org/2000/svg';
@@ -12,41 +51,26 @@ function drawContours(svg, { n = 8 } = {}) {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.replaceChildren();
 
-  // Base design is 1200 wide. The left bend never shrinks below ~55% so it stays smooth on
-  // phones; everything right of the bend stretches to fill the remaining width.
-  const sL = Math.max(W / 1200, 0.55);
-  const bend = 270 * sL;
-  const sR = (W + 30 - bend) / (1230 - 270);
-  const x = (v) => (v <= 270 ? v * sL : bend + (v - 270) * sR);
-  // The ripple (base y ≈ 262) sits across the top of the headline. Its height scales with its
-  // width so it never gets steep and crinkly on narrow screens. The bend above it gets taller on
-  // tall screens so it stays a smooth swoop, and the drop stretches to fill whatever is left.
+  // Layout position, not getBoundingClientRect on the title itself: it's mid reveal-slide at first paint.
   const titleTop = heroTitle.parentElement.getBoundingClientRect().top - svg.getBoundingClientRect().top + heroTitle.offsetTop;
-  const anchor = titleTop + parseFloat(getComputedStyle(heroTitle).fontSize) * 0.2;
-  const sa = Math.min(1.3, Math.max(0.55, sR * 1.4));
-  const sb = Math.max(sa, Math.min(2.2, (anchor / 180) * 0.4));
-  const top = anchor - (262 - 180) * sb; // where the drop hands off to the bend
-  const Y = {
-    drop: (v) => (v / 180) * top,
-    bend: (v) => anchor - (262 - v) * sb,
-    ripple: (v) => anchor + (v - 262) * sa,
-  };
+  const titleH = heroTitle.offsetHeight;
+  const shape = W / H < 1 ? CONTOUR_SHAPES.narrow : CONTOUR_SHAPES.wide;
+  const centre = smooth(shape.map((p) => (Array.isArray(p) ? [p[0] * W, p[1] * titleTop] : [p.x * W, titleTop + p.t * titleH])));
+
   const gap = Math.max(7, Math.min(13, W * 0.009));
   const r = (v) => Math.round(v * 10) / 10;
 
   for (let i = 0; i < n; i++) {
-    const ox = i * gap; // inner lines sit further right…
-    const oy = (n - 1 - i) * gap; // …and higher, so nothing crosses
-    const w = Math.sin(i * 1.7) * 4; // the little hand-drawn wobble
-    const P = (zone, bx, by, dx = 0, dy = 0) => `${r(x(bx) + dx)},${r(Y[zone](by) + dy)}`;
-    const d = `M ${P('drop', 40, -10, ox)}
-      C ${P('drop', 58, 70, ox)} ${P('drop', 28 + w, 120, ox)} ${P('drop', 62, 180, ox)}
-      C ${P('bend', 92, 235, ox)} ${P('bend', 150, 250, ox * 0.6, oy * 0.8)} ${P('bend', 270, 262, ox * 0.3, oy)}
-      C ${P('ripple', 390, 276 + w, 0, oy)} ${P('ripple', 460, 228, 0, oy)} ${P('ripple', 570, 226, 0, oy * 0.9)}
-      C ${P('ripple', 690, 224, 0, oy)} ${P('ripple', 770, 268 + w, 0, oy)} ${P('ripple', 890, 266, 0, oy)}
-      C ${P('ripple', 1010, 264, 0, oy)} ${P('ripple', 1120, 290, 0, oy)} ${P('ripple', 1230, 322, 0, oy)}`;
+    const pts = centre.map(([x, y], k) => {
+      const [ax, ay] = centre[Math.max(k - 1, 0)];
+      const [bx, by] = centre[Math.min(k + 1, centre.length - 1)];
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      // Even spacing either side of the centre, plus a faint hand-drawn wobble.
+      const off = (i - (n - 1) / 2) * gap + Math.sin(k * 0.045 + i * 1.7) * 1.2;
+      return `${r(x - ((by - ay) / len) * off)},${r(y + ((bx - ax) / len) * off)}`;
+    });
     const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', d);
+    p.setAttribute('d', `M ${pts.join(' L ')}`);
     p.setAttribute('pathLength', '1');
     p.style.transitionDelay = `${i * 0.09}s`;
     svg.appendChild(p);

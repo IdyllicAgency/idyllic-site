@@ -1,4 +1,4 @@
-/* Proposal Two — "Soft Focus": modern sans + serif accents, fixed grainy-gradient backdrop, logo waves, stacking service cards. */
+/* Idyllic Agency ("Soft Focus"): modern sans + serif accents, fixed grainy-gradient backdrop, logo waves, stacking service cards. */
 :root {
   --teal: #243a40;
   --gold: #e9b546;
@@ -31,7 +31,7 @@ h1, h2 { font-weight: 500; }
 }
 .reveal.in { opacity: 1; transform: none; }
 
-/* ---------- grainy gradient (echoes the textures in her proposal deck) ---------- */
+/* ---------- grainy gradient (echoes the brand deck textures) ---------- */
 .grain { position: relative; isolation: isolate; background: #f6ecd6; }
 .grain::after {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -157,7 +157,7 @@ h1, h2 { font-weight: 500; }
   margin: auto 0 clamp(20px, 3vw, 36px);
   font: 600 clamp(40px, 6vw, 96px)/.98 var(--brand); letter-spacing: -.02em; text-transform: uppercase;
 }
-/* Proposal-two style headline: bold caps + serif italic accent in a per-card color. */
+/* Card headline: bold caps + serif italic accent in a per-card color. */
 .card h2 em {
   font: italic 400 1.08em/1 var(--serif); text-transform: none; letter-spacing: 0; color: var(--accent);
 }

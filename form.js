@@ -1,11 +1,14 @@
 /*
  * Conversational inquiry form — one question at a time.
- * Renders into any element with [data-inquiry]. Styling lives in each proposal's CSS (.iq-*).
+ * Renders into any element with [data-inquiry]. Styling lives in style.css (.iq-*).
  */
 (function () {
-  // Where submissions go. On localhost we skip the network and log the payload instead.
-  const FORM_ENDPOINT = '/api/inquiries';
-  const DEMO_MODE = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || location.hostname.endsWith('github.io');
+  // Submissions go to Formspree, which emails them to hello@idyllicagency.net (recipient is set in
+  // her Formspree dashboard, not here). `Accept: application/json` makes it answer with JSON
+  // instead of redirecting. On localhost we skip the network and log the payload instead;
+  // add ?live to the URL to send a real test submission from your machine.
+  const FORM_ENDPOINT = 'https://formspree.io/f/xbgykgrl';
+  const DEMO_MODE = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) && !new URLSearchParams(location.search).has('live');
 
   const SERVICES = [
     'PR', 'Influencer strategy', 'Social & digital', 'Web services', 'Business growth',
@@ -34,6 +37,8 @@
     root.innerHTML = `
       <form class="iq" novalidate>
         <div class="iq-progress" aria-hidden="true"><span></span></div>
+        <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+
         <div class="iq-stage" aria-live="polite"></div>
         <p class="iq-error" role="alert"></p>
         <div class="iq-nav">
@@ -91,7 +96,8 @@
       bar.style.width = `${(i / STEPS.length) * 100}%`;
       back.hidden = i === 0;
       next.textContent = i === STEPS.length - 1 ? 'Send' : 'Next';
-      enter.hidden = s.type === 'choice' || s.type === 'multi';
+      // Enter means "new line" in the textarea, so only show the hint where it actually advances.
+      enter.hidden = ['choice', 'multi', 'textarea'].includes(s.type);
 
       const select = stage.querySelector('.iq-select');
       if (select) wireSelect(select, s);
@@ -228,16 +234,18 @@
     }
 
     async function submit() {
+      // Formspree special fields: `email` becomes the Reply-To (so she can just hit Reply),
+      // `subject` the email subject, and a filled-in `_gotcha` (hidden honeypot) marks it as spam.
       const payload = {
+        subject: `New inquiry: ${data.business}`,
         name: data.name,
         business: data.business,
         venue: data.venue,
-        services: data.services,
+        services: data.services.join(', '),
         goals: data.goals || '',
         email: data.email,
         phone: data.phone || '',
-        submittedAt: new Date().toISOString(),
-        page: location.pathname,
+        _gotcha: form.querySelector('[name="_gotcha"]').value,
       };
       next.disabled = true;
       next.textContent = 'Sending…';
@@ -248,7 +256,7 @@
         } else {
           const res = await fetch(FORM_ENDPOINT, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify(payload),
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
