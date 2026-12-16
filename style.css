@@ -39,10 +39,23 @@ h1, h2 { font-weight: 500; }
   opacity: .5; mix-blend-mode: soft-light; border-radius: inherit;
 }
 .blobs { position: absolute; inset: 0; z-index: -2; overflow: hidden; border-radius: inherit; }
-.blobs i { position: absolute; border-radius: 50%; opacity: .85; filter: blur(70px); }
-.blobs i:nth-child(1) { width: 55%; aspect-ratio: 1; left: 45%; top: -5%; background: var(--gold); animation: drift1 18s ease-in-out infinite alternate; }
-.blobs i:nth-child(2) { width: 45%; aspect-ratio: 1; left: -5%; top: 40%; background: var(--sage); animation: drift2 22s ease-in-out infinite alternate; }
-.blobs i:nth-child(3) { width: 30%; aspect-ratio: 1; left: 55%; top: 55%; background: var(--coral); opacity: .45; animation: drift3 16s ease-in-out infinite alternate; }
+/* Soft colour pools. These used to be solid circles with filter: blur(70px), which looked the same but
+   is very expensive to redraw: iOS showed a white screen for a moment when switching back to the tab.
+   Now each is a radial gradient shaped like that blur: solid in the middle, half strength at the old
+   circle edge, gone ~140px past it (hence the ::before being 40% bigger than the circle). */
+.blobs i { position: absolute; border-radius: 50%; opacity: .85; }
+.blobs i::before {
+  content: ''; position: absolute; inset: -20%; border-radius: 50%;
+  background: radial-gradient(closest-side,
+    var(--c) 43%,
+    color-mix(in srgb, var(--c) 84%, transparent) 57%,
+    color-mix(in srgb, var(--c) 50%, transparent) 71%,
+    color-mix(in srgb, var(--c) 16%, transparent) 86%,
+    transparent 100%);
+}
+.blobs i:nth-child(1) { width: 55%; aspect-ratio: 1; left: 45%; top: -5%; --c: var(--gold); animation: drift1 18s ease-in-out infinite alternate; }
+.blobs i:nth-child(2) { width: 45%; aspect-ratio: 1; left: -5%; top: 40%; --c: var(--sage); animation: drift2 22s ease-in-out infinite alternate; }
+.blobs i:nth-child(3) { width: 30%; aspect-ratio: 1; left: 55%; top: 55%; --c: var(--coral); opacity: .45; animation: drift3 16s ease-in-out infinite alternate; }
 @keyframes drift1 { to { transform: translate(-18%, 14%) scale(1.1); } }
 @keyframes drift2 { to { transform: translate(24%, -12%) scale(.9); } }
 @keyframes drift3 { to { transform: translate(-30%, -20%) scale(1.2); } }
@@ -55,12 +68,15 @@ h1, h2 { font-weight: 500; }
 
 /* ---------- contour lines ---------- */
 .contours { position: absolute; left: 0; width: 100%; pointer-events: none; overflow: visible; }
-.contours path {
-  fill: none; stroke: var(--teal); stroke-opacity: .3; stroke-width: 1.5;
-  stroke-dasharray: 1; stroke-dashoffset: 1;
-  transition: stroke-dashoffset 3.2s var(--ease);
+.contours path { fill: none; stroke: var(--teal); stroke-opacity: .3; stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 0; }
+/* Entrance, once: line by line (--n is the line's index), each fading in as it draws across.
+   main.js adds .settled when it's done, so later redraws (resizing) just show the lines. */
+.contours.drawing path { animation: contour-in 2.6s var(--ease) both; animation-delay: calc(.15s + var(--n) * .17s); }
+@keyframes contour-in {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  25% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
 }
-.contours.in path { stroke-dashoffset: 0; }
 
 /* ---------- nav ---------- */
 .nav {
@@ -182,26 +198,44 @@ h1, h2 { font-weight: 500; }
 button[aria-expanded="true"] + .more { grid-template-rows: 1fr; opacity: 1; }
 button[aria-expanded="true"] + .more > p { padding-bottom: 16px; }
 
-/* ---------- photo placeholders ---------- */
+/* ---------- card photos: same 5:4 frame on every screen, so a photo crops the same way everywhere ---------- */
 .ph {
-  margin: 0; min-height: 260px; border-radius: calc(var(--radius) - 10px);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  padding: 32px; text-align: center; background: var(--white); color: var(--grey); font-size: 14px; line-height: 1.5;
+  position: relative; margin: 0; aspect-ratio: 5 / 4; align-self: center; overflow: hidden;
+  border-radius: calc(var(--radius) - 10px); background: rgba(36, 58, 64, .12);
 }
-.ph span { font: 600 11px var(--brand); letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+.ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 
 /* ---------- clients ---------- */
 .clients { padding: 0 0 clamp(80px, 10vw, 140px); text-align: center; }
 .label { margin: 0 0 28px; font: 600 11px var(--brand); letter-spacing: .32em; text-transform: uppercase; color: var(--grey); }
-.logo-marquee { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
-.logo-track { display: inline-flex; gap: 16px; padding-right: 16px; animation: marquee 30s linear infinite; }
-.logo-track span {
-  flex: none; width: clamp(160px, 18vw, 240px); aspect-ratio: 5 / 2; display: grid; place-items: center;
-  border: 1.5px dashed rgba(36, 58, 64, .25); border-radius: 14px;
-  font: 600 10px var(--brand); letter-spacing: .28em; text-transform: uppercase; color: var(--grey);
+/* main.js moves the row itself (drift, drag, fling, trackpad), so: no native scrolling, sideways
+   touches belong to the strip while up/down swipes still scroll the page, and no text selection
+   or image dragging while someone drags it with a mouse. */
+.logo-marquee {
+  overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
-.quote { margin: clamp(56px, 8vw, 96px) auto 0; padding: 0 var(--gutter); max-width: 22ch; font-size: clamp(28px, 3.4vw, 48px); line-height: 1.12; letter-spacing: -.03em; font-weight: 500; }
-.quote cite { display: block; margin-top: 18px; font: 400 15px var(--sans); font-style: normal; letter-spacing: 0; color: var(--grey); }
+.logo-marquee.is-dragging { cursor: grabbing; }
+.logo-track {
+  --logo-gap: clamp(44px, 6vw, 96px);
+  display: inline-flex; align-items: center; gap: var(--logo-gap); padding: 12px var(--logo-gap) 12px 0;
+  will-change: transform;
+}
+.logo-track img { -webkit-user-drag: none; }
+/* Every logo in one dark tone: several are white or pale (made for dark backgrounds) and would vanish
+   on cream. --s on a logo scales it, for squarish logos or ones with a lot of empty space around them. */
+.logo-track a { flex: none; display: block; border-radius: 6px; }
+.logo-track img {
+  display: block; width: auto; height: calc(clamp(34px, 3.6vw, 48px) * var(--s, 1));
+  filter: brightness(0); opacity: .72; transition: opacity .2s;
+}
+.logo-track a:focus-visible img { opacity: 1; }
+.logo-track a:focus-visible { outline: 2px solid var(--teal); outline-offset: 6px; }
+/* Hover highlight only on real-hover devices: phones treat a tap as a "hover" that sticks. */
+@media (hover: hover) { .logo-track a:hover img { opacity: 1; } }
+/* Second word-by-word statement, under the logos: same look as the first, left-aligned like it
+   (the clients section centres everything else), with the gap the testimonial used to have. */
+.statement-team { text-align: left; padding-block: clamp(56px, 8vw, 96px) 0; }
 .partners { margin: clamp(48px, 6vw, 80px) auto 0; padding: 0 var(--gutter); max-width: 70ch; color: var(--grey); font-size: 15px; }
 .partners .label { display: block; margin-bottom: 10px; }
 
@@ -287,9 +321,10 @@ button[aria-expanded="true"] + .more > p { padding-bottom: 16px; }
 @media (max-width: 800px) {
   .card { --stick: calc(var(--nav-h, 64px) + 10px); --edge: 10px; grid-template-columns: 1fr; min-height: 78svh; }
   .card h2 { margin-top: 24px; }
-  .ph { min-height: 0; height: 20svh; transition: height .4s var(--ease), padding .4s var(--ease), opacity .25s; }
+  /* Same 5:4 photo as desktop. max-height (not height) is what folds it away, so it can animate. */
+  .ph { max-height: 100vw; transition: max-height .4s var(--ease), opacity .25s; }
   /* On phones the photo steps aside while a bullet is open, so the card doesn't grow. */
-  .card.has-open .ph { height: 0; padding-block: 0; opacity: 0; }
+  .card.has-open .ph { max-height: 0; opacity: 0; }
   .contact-inner { grid-template-columns: 1fr; }
   .iq-enter { display: none; }
 }

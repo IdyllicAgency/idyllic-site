@@ -10,22 +10,33 @@
   const FORM_ENDPOINT = 'https://formspree.io/f/xbgykgrl';
   const DEMO_MODE = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) && !new URLSearchParams(location.search).has('live');
 
+  // Same names, same order as the service cards on the page (keep them in sync).
   const SERVICES = [
-    'PR', 'Influencer strategy', 'Social & digital', 'Web services', 'Business growth',
-    'Secret shopper', 'Menu development', 'Events', 'Newsletters',
-    'Cocktail classes', 'Not sure yet',
+    'PR', 'Influencer strategy', 'Social & digital', 'Web services', 'Newsletter placement',
+    'Business growth & operations', 'Secret shopper', 'Menu development',
+    'Events & experiences', 'DJ & emcee', 'Private cocktail classes',
+    'Not sure yet',
   ];
-  const VENUES = ['Restaurant', 'Bar or lounge', 'Café', 'Nightlife & events', 'F&B brand', 'Something else'];
+  const INDUSTRIES = [
+    'Restaurant and Hospitality Groups', 'Hotels and Resorts', 'Health, Wellness and Fitness',
+    'Retail and Consumer Brands', 'Entertainment, Nightlife and Events', 'Healthcare',
+    'Information Technology', 'Agriculture and Construction', 'Real Estate', 'Other',
+  ];
+  const TIMING = ['As soon as possible', 'In 1 to 3 months', 'In 3 to 6 months', 'Just exploring'];
+  const BUDGETS = ['$1,500–$3,000', '$3,000–$4,500', '$4,500–$6,000', 'One-time project', 'Not sure yet'];
+  const SOURCES = ['Instagram', 'Facebook', 'TikTok', 'Google', 'Website', 'Referral', 'Networking event', 'Other'];
 
   const first = (s) => (s || '').trim().split(/\s+/)[0] || 'there';
 
   const STEPS = [
-    { id: 'name', type: 'text', label: 'Hi! What’s your name?', placeholder: 'Your name', autocomplete: 'name', required: true },
-    { id: 'business', type: 'text', label: (d) => `Nice to meet you, ${first(d.name)}. What’s your business called?`, placeholder: 'Business name', autocomplete: 'organization', required: true },
-    { id: 'venue', type: 'choice', label: 'What kind of place is it?', options: VENUES, required: true },
-    { id: 'services', type: 'multi', label: 'Where can we help?', hint: 'Pick as many as you like.', options: SERVICES, required: true },
-    { id: 'goals', type: 'textarea', label: 'Anything we should know?', hint: 'Optional', placeholder: 'Goals, timing, big plans…' },
-    { id: 'contact', type: 'contact', label: 'Where can we reach you?', required: true },
+    { id: 'name', type: 'text', label: 'Hi! What’s your name?', placeholder: 'Your name', autocomplete: 'name', required: true, nudge: 'We’d love to know what to call you.' },
+    { id: 'business', type: 'text', label: (d) => `Nice to meet you, ${first(d.name)}. What’s your business called?`, placeholder: 'Business name', autocomplete: 'organization', required: true, nudge: 'What’s the business called?' },
+    { id: 'industry', type: 'choice', label: 'What industry are you in?', options: INDUSTRIES, required: true, nudge: 'Pick the closest fit. “Other” works too.' },
+    { id: 'services', type: 'multi', label: 'Where can we help?', hint: 'Pick as many as you like.', options: SERVICES, required: true, nudge: 'Pick at least one. “Not sure yet” is totally fine.' },
+    { id: 'timing', type: 'choice', label: 'When would you like to get started?', options: TIMING, required: true, nudge: 'Pick whichever’s closest. “Just exploring” counts!' },
+    { id: 'budget', type: 'choice', label: 'What kind of budget are you working with?', hint: 'Monthly, roughly. No pressure.', options: BUDGETS, required: true, nudge: 'A rough idea helps. “Not sure yet” is fine.' },
+    { id: 'source', type: 'choice', label: 'How did you hear about us?', hint: 'Optional', options: SOURCES },
+    { id: 'contact', type: 'contact', label: 'Last one, promise! Where can we reach you?', required: true },
   ];
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,20 +85,25 @@
         const selected = s.type === 'multi' ? data.services : [data[s.id]];
         body = `
           <div class="iq-select">
-            <button type="button" class="iq-select-trigger" id="iq-${s.id}" aria-haspopup="listbox" aria-expanded="false">
+            <button type="button" class="iq-select-trigger" id="iq-${s.id}" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="iq-${s.id}-q iq-${s.id}">
               <span class="iq-select-value"></span>
               <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
             </button>
-            <ul class="iq-select-list" role="listbox" tabindex="-1" aria-labelledby="iq-${s.id}"${s.type === 'multi' ? ' aria-multiselectable="true"' : ''} hidden>
+            <ul class="iq-select-list" role="listbox" tabindex="-1" aria-labelledby="iq-${s.id}-q"${s.type === 'multi' ? ' aria-multiselectable="true"' : ''} hidden>
               ${s.options.map((o, k) => `<li role="option" id="iq-${s.id}-${k}" data-value="${esc(o)}" aria-selected="${selected.includes(o)}">${esc(o)}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5l3.5 3.5L11 1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></li>`).join('')}
             </ul>
           </div>`;
       }
 
+      // Dropdown questions get a plain heading, not a <label>: a label passes clicks on to its button,
+      // so clicking the heading (or the empty space beside it) to dismiss the list would reopen it.
+      const isSelect = s.type === 'choice' || s.type === 'multi';
       stage.innerHTML = `
         <div class="iq-step">
           ${num}
-          <label class="iq-label" for="iq-${s.type === 'contact' ? 'email' : s.id}">${esc(label)}</label>
+          ${isSelect
+            ? `<p class="iq-label" id="iq-${s.id}-q">${esc(label)}</p>`
+            : `<label class="iq-label" for="iq-${s.type === 'contact' ? 'email' : s.id}">${esc(label)}</label>`}
           ${s.hint ? `<p class="iq-hint">${s.hint}</p>` : ''}
           ${body}
         </div>`;
@@ -140,8 +156,12 @@
         trigger.setAttribute('aria-expanded', 'true');
         paint();
         list.focus({ preventScroll: true });
+        document.addEventListener('pointerdown', outside, true);
       };
+      // Any press outside the dropdown closes it (more reliable than waiting for the list to lose focus).
+      const outside = (e) => !el.contains(e.target) && close(false);
       const close = (refocus = true) => {
+        document.removeEventListener('pointerdown', outside, true);
         list.hidden = true;
         el.classList.remove('is-open');
         trigger.setAttribute('aria-expanded', 'false');
@@ -208,8 +228,9 @@
         if (!/^\S+@\S+\.\S+$/.test(data.email || '')) return 'We’ll need a valid email to reply.';
         return '';
       }
-      if (s.type === 'multi') return data.services.length ? '' : 'Pick at least one.';
-      return data[s.id] ? '' : 'Just this one, please.';
+      // Each required step carries its own friendly nudge for when it's left blank.
+      if (s.type === 'multi') return data.services.length ? '' : s.nudge;
+      return data[s.id] ? '' : s.nudge;
     }
 
     function go(to) {
@@ -236,15 +257,19 @@
     async function submit() {
       // Formspree special fields: `email` becomes the Reply-To (so she can just hit Reply),
       // `subject` the email subject, and a filled-in `_gotcha` (hidden honeypot) marks it as spam.
+      // These keys are the labels she sees in the email, in this order. Optional answers left blank
+      // say so rather than leaving an empty line.
       const payload = {
         subject: `New inquiry: ${data.business}`,
         name: data.name,
         business: data.business,
-        venue: data.venue,
+        industry: data.industry,
         services: data.services.join(', '),
-        goals: data.goals || '',
+        'start date': data.timing,
+        budget: data.budget,
+        'found us via': data.source || 'Didn’t say',
         email: data.email,
-        phone: data.phone || '',
+        phone: data.phone || 'Not given',
         _gotcha: form.querySelector('[name="_gotcha"]').value,
       };
       next.disabled = true;

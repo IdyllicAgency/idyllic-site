@@ -72,22 +72,30 @@ function drawContours(svg, { n = 8 } = {}) {
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('d', `M ${pts.join(' L ')}`);
     p.setAttribute('pathLength', '1');
-    p.style.transitionDelay = `${i * 0.09}s`;
+    p.style.setProperty('--n', i);
     svg.appendChild(p);
   }
 }
+// First draw waits for the headline webfont (its size moves the lines), up to a second, so the
+// line-by-line entrance plays once from the final positions instead of restarting midway.
 document.querySelectorAll('[data-contours]').forEach((svg) => {
   let last = '';
+  let ready = false;
   const redraw = (force) => {
     const size = `${svg.clientWidth}x${svg.clientHeight}`;
-    if (size === last && !force) return;
+    if (!ready || (size === last && !force)) return;
     last = size;
     drawContours(svg);
   };
   new ResizeObserver(() => redraw()).observe(svg);
-  document.fonts.ready.then(() => redraw(true)); // headline size shifts once the webfont lands
+  Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1000))]).then(() => {
+    ready = true;
+    svg.classList.add('drawing');
+    redraw(true);
+    setTimeout(() => svg.classList.replace('drawing', 'settled'), 4500); // .15s + 7 × .17s + 2.6s, plus slack
+    document.fonts.ready.then(() => redraw(true)); // in case the font landed after the timeout
+  });
 });
-setTimeout(() => document.querySelectorAll('[data-contours]').forEach((el) => el.classList.add('in')), 100);
 
 // Fade/slide content in as it scrolls into view.
 const io = new IntersectionObserver(
@@ -105,14 +113,16 @@ document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 // observer (the tagline sits in the bottom margin the observer ignores on phones).
 setTimeout(() => document.querySelectorAll('.hero .reveal').forEach((el) => el.classList.add('in')), 60);
 
-// Statement: split into words that light up one by one as you scroll past.
-const statement = document.querySelector('[data-words]');
-statement.innerHTML = statement.textContent
-  .trim()
-  .split(/\s+/)
-  .map((w) => `<span>${w}</span> `)
-  .join('');
-const words = [...statement.children];
+// Statements: any paragraph marked data-words is split into words that light up one by one as you
+// scroll past it. Each one tracks its own position on the page.
+const statements = [...document.querySelectorAll('[data-words]')].map((el) => {
+  el.innerHTML = el.textContent
+    .trim()
+    .split(/\s+/)
+    .map((w) => `<span>${w}</span> `)
+    .join('');
+  return { el, words: [...el.children] };
+});
 
 // Service cards stack: each card eases back slightly as the next one slides over it.
 const cards = [...document.querySelectorAll('.stack .card')];
@@ -120,11 +130,13 @@ const cards = [...document.querySelectorAll('.stack .card')];
 function onScroll() {
   const vh = innerHeight;
 
-  const r = statement.getBoundingClientRect();
-  // 0 when the paragraph's top hits 85% of the viewport, 1 when its bottom reaches 45%.
-  const p = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (r.height + vh * 0.4)));
-  const lit = p * words.length;
-  words.forEach((w, k) => w.classList.toggle('lit', k < lit));
+  statements.forEach(({ el, words }) => {
+    const r = el.getBoundingClientRect();
+    // 0 when the paragraph's top hits 85% of the viewport, 1 when its bottom reaches 45%.
+    const p = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (r.height + vh * 0.4)));
+    const lit = p * words.length;
+    words.forEach((w, k) => w.classList.toggle('lit', k < lit));
+  });
 
   cards.forEach((card, k) => {
     const next = cards[k + 1];
@@ -177,10 +189,151 @@ new ResizeObserver(() => {
   fitCards();
 }).observe(navBar, { box: 'border-box' }); // padding shrinks when scrolled, so watch the full box
 
-// Duplicate marquee content so the loop is seamless.
+// Logo strip: 3 identical sets of logos. The strip's position wraps by exactly one set whenever it
+// passes one (invisible, since the sets match), so it's endless in both directions at any moment,
+// including mid-drag and mid-fling. Two sets would do; the third covers very wide screens.
+const LOGO_SETS = 3;
+
+// Duplicate marquee content so the loop is seamless. Copies are hidden from screen readers and
+// skipped by Tab, so each client logo is announced and focused once; the copies still click through.
 document.querySelectorAll('.marquee-track, .logo-track').forEach((t) => {
-  t.innerHTML += t.innerHTML;
+  const originals = [...t.children];
+  const copies = t.classList.contains('logo-track') ? LOGO_SETS - 1 : 1;
+  for (let k = 0; k < copies; k++) {
+    originals.forEach((c) => {
+      const copy = c.cloneNode(true);
+      copy.setAttribute('aria-hidden', 'true');
+      if (copy.tagName === 'A') copy.tabIndex = -1;
+      copy.querySelectorAll('img').forEach((img) => (img.alt = ''));
+      t.appendChild(copy);
+    });
+  }
 });
+
+// Client logos: drift slowly left; drag with a finger or mouse, or swipe sideways on a trackpad.
+// It's one velocity that always eases toward a target: the drift speed normally, zero while a
+// mouse hovers or a logo has keyboard focus. Let go mid-fling and it coasts, then settles back
+// into the drift. The script moves the row itself (a transform), not the browser's scrolling,
+// which is what lets it wrap around mid-gesture.
+const logoStrip = document.querySelector('.logo-marquee');
+if (logoStrip) {
+  const track = logoStrip.querySelector('.logo-track');
+  const SECONDS_PER_SET = 40; // drift speed: time to pass one full set of logos
+  const EASE = 2.2; // how quickly speed settles back to the target after a fling (higher = sooner)
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  let set = 0; // width of one set of logos
+  let pos = 0; // how far the row has moved left, px (only its remainder within a set matters)
+  let v = 0; // current speed, px/s (positive = leftward)
+  let hover = false;
+  let focused = false;
+  let wheelUntil = 0; // trackpad swipe in progress: hold still and let it drive
+  let drag = null; // { id, lastX, samples: [[time, x]], moved }
+  let suppressClick = false;
+  let last = 0;
+  let frame = 0;
+  let visible = false;
+
+  const drift = () => (reduceMotion.matches ? 0 : set / SECONDS_PER_SET);
+  const paint = () => {
+    const off = set ? ((pos % set) + set) % set : 0;
+    track.style.transform = `translate3d(${-off}px, 0, 0)`;
+  };
+  const measure = () => {
+    set = track.scrollWidth / LOGO_SETS;
+    paint();
+  };
+
+  function tick(now) {
+    const dt = Math.min(now - last, 64) / 1000;
+    last = now;
+    if (!drag) {
+      const target = hover || focused || now < wheelUntil ? 0 : drift();
+      v = target + (v - target) * Math.exp(-EASE * dt);
+      pos += v * dt;
+    }
+    paint();
+    frame = visible ? requestAnimationFrame(tick) : 0;
+  }
+  const start = () => {
+    if (frame) return;
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  };
+
+  // Dragging (finger or mouse). Vertical swipes still scroll the page (touch-action: pan-y in CSS);
+  // if the browser takes the gesture for that, we get pointercancel and just carry on drifting.
+  logoStrip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || drag) return;
+    drag = { id: e.pointerId, lastX: e.clientX, startX: e.clientX, samples: [[e.timeStamp, e.clientX]], moved: false };
+    v = 0;
+  });
+  logoStrip.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    pos -= e.clientX - drag.lastX;
+    drag.lastX = e.clientX;
+    drag.samples.push([e.timeStamp, e.clientX]);
+    if (drag.samples.length > 8) drag.samples.shift();
+    if (!drag.moved && Math.abs(e.clientX - drag.startX) > 6) {
+      drag.moved = true; // it's a drag, not a tap: keep the pointer even if it leaves the strip
+      logoStrip.setPointerCapture(e.pointerId);
+      logoStrip.classList.add('is-dragging');
+    }
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    // Fling speed from the last ~100ms of movement.
+    const recent = drag.samples.filter(([t]) => e.timeStamp - t < 100);
+    if (e.type === 'pointerup' && recent.length > 1) {
+      const [t0, x0] = recent[0];
+      const [t1, x1] = recent[recent.length - 1];
+      v = t1 > t0 ? (-(x1 - x0) / (t1 - t0)) * 1000 : 0;
+    }
+    suppressClick = drag.moved; // a drag that ends on a logo shouldn't open it
+    drag = null;
+    logoStrip.classList.remove('is-dragging');
+  };
+  // On the window, so a press that slips off the strip before it became a drag still ends.
+  addEventListener('pointerup', endDrag);
+  addEventListener('pointercancel', endDrag);
+  logoStrip.addEventListener('click', (e) => {
+    if (!suppressClick) return;
+    suppressClick = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  logoStrip.addEventListener('dragstart', (e) => e.preventDefault()); // no ghost-image drag of logos
+
+  // Sideways trackpad swipes move it (vertical ones still scroll the page).
+  logoStrip.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault(); // also stops the browser's swipe-to-go-back
+    pos += e.deltaX * (e.deltaMode === 1 ? 16 : 1);
+    v = 0;
+    wheelUntil = performance.now() + 120;
+  }, { passive: false });
+
+  // Mouse hover eases it to a stop (mouse only: phones fire hover on tap and never "leave").
+  logoStrip.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && (hover = true));
+  logoStrip.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && (hover = false));
+
+  // Tab onto a logo: stop and bring it to the middle. (The browser also tries to scroll it into view
+  // inside the strip, which we undo since we move the row ourselves.)
+  logoStrip.addEventListener('focusin', (e) => {
+    if (!e.target.matches(':focus-visible')) return;
+    focused = true;
+    logoStrip.scrollLeft = 0;
+    pos = e.target.offsetLeft + e.target.offsetWidth / 2 - logoStrip.clientWidth / 2;
+    v = 0;
+  });
+  logoStrip.addEventListener('focusout', () => (focused = false));
+
+  new ResizeObserver(measure).observe(track); // logos load in after layout and change the width
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    if (visible) start();
+  }).observe(logoStrip);
+}
 
 // Nav gets a background once you leave the top.
 const nav = document.querySelector('.nav');

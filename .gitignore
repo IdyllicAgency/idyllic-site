@@ -2,3 +2,6 @@
 .claude/
 .DS_Store
 README.md
+
+# Full-size photo originals stay local; the site uses the copies in assets/img/web/
+assets/img/*.jpeg
